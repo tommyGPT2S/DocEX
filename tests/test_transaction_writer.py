@@ -144,3 +144,25 @@ def test_autocommit_cursor_is_rejected_before_writing():
     with pytest.raises(ValueError, match='caller-owned transaction'):
         PostgresDocumentWriter(cursor, schema='tenant_Test')
     assert not cursor.calls
+
+
+def test_idempotent_event_insert_is_explicit_and_keeps_same_payload():
+    cursor = Cursor()
+    writer = PostgresDocumentWriter(cursor, schema='tenant_Test')
+    values = dict(event_id='event', basket_id='basket', document_id='doc',
+                  event_type='publication_reused', data={'run_id': 'run'},
+                  source='qtr_ic', status='COMPLETED')
+    writer.add_event(**values)
+    writer.add_event(**values, ignore_existing=True)
+    assert 'ON CONFLICT' not in cursor.calls[0][0]
+    assert cursor.calls[1][0].endswith('ON CONFLICT (id) DO NOTHING')
+    assert cursor.calls[0][1] == cursor.calls[1][1]
+
+
+def test_nonfinite_event_data_fails_before_a_database_write():
+    cursor = Cursor()
+    with pytest.raises(ValueError):
+        PostgresDocumentWriter(cursor, schema='tenant_Test').add_event(
+            event_id='event', basket_id='basket', document_id='doc',
+            event_type='manual_edit', data={'value': float('nan')}, source='qtr_ic', status='COMPLETED')
+    assert cursor.calls == []

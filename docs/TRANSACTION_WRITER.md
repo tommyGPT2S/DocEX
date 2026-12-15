@@ -115,3 +115,13 @@ The local llm/rag directories contain only old `__pycache__` files, which explai
 the source-tree namespace failures; those unrelated files were preserved.
 The lazy-storage tests still lack their required environment, and the full suite
 is not claimed. This artifact is local only, not published or deployed.
+
+The event API now accepts `ignore_existing=True` for insert-once audit identities;
+the default still raises on duplicates. Event payloads reject nonfinite JSON.
+The rebuilt local wheel has SHA-256
+`32fb4a19252eb784ccae3634347afa1b3dd9e75669ab2673582f92fbf8b05f68`.
+Its 23 writer tests and both real development rollback cases passed from an
+installed target outside the source checkout. The database cases also retry an
+event ID with a different payload and verify the original payload remains.
+This supersedes the earlier wheel for the updated event API only; unrelated full
+suite limits remain. No publication or deployment occurred.

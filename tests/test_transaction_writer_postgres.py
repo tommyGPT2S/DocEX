@@ -86,10 +86,17 @@ def test_no_create_registration_and_failed_replace_roll_back(database, dictionar
         writer.add_event(event_id='explicit_' + suffix[:27], basket_id=basket, document_id=document,
                          event_type='document_linked', data={'synthetic': True},
                          source='control_tower', status='COMPLETED', timestamp=datetime(2026, 12, 15))
+        writer.add_event(event_id='explicit_' + suffix[:27], basket_id=basket, document_id=document,
+                         event_type='document_linked', data={'must_not_replace': True},
+                         source='control_tower', status='COMPLETED', ignore_existing=True)
         writer.add_document_event(event_id='evt_' + suffix, document_id=document,
                                   event_type='document_linked', data={'synthetic': True},
                                   source='control_tower', status='COMPLETED')
     with connection.cursor() as cursor:
+        cursor.execute(sql.SQL('SELECT data FROM {}.doc_events WHERE id=%s').format(
+            sql.Identifier(schema)), ('explicit_' + suffix[:27],))
+        event_data = cursor.fetchone()[0]
+        assert (json.loads(event_data) if isinstance(event_data, str) else event_data) == {'synthetic': True}
         cursor.execute(sql.SQL('SELECT source, content, raw_content FROM {}.document WHERE id=%s').format(
             sql.Identifier(schema)), (document,))
         assert cursor.fetchone() == ('control_tower_s3_upload', None, None)

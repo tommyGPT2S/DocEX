@@ -161,14 +161,16 @@ class PostgresDocumentWriter:
 
     def add_event(self, *, event_id: str, basket_id: str, document_id: str,
                   event_type: str, data: Any, source: str, status: str,
-                  timestamp: Any = None, error_message: str | None = None) -> None:
+                  timestamp: Any = None, error_message: str | None = None,
+                  ignore_existing: bool = False) -> None:
         self.cursor.execute(
             f'INSERT INTO "{self.schema}".doc_events '
             '(id, basket_id, document_id, event_type, event_timestamp, data, source, '
             'status, error_message, created_at, updated_at) '
             'VALUES (%s,%s,%s,%s,COALESCE(%s,NOW()),%s::json,%s,%s,%s, '
-            'COALESCE(%s,NOW()),COALESCE(%s,NOW()))',
-            (event_id, basket_id, document_id, event_type, timestamp, json.dumps(data),
+            'COALESCE(%s,NOW()),COALESCE(%s,NOW()))'
+            + (' ON CONFLICT (id) DO NOTHING' if ignore_existing else ''),
+            (event_id, basket_id, document_id, event_type, timestamp, json.dumps(data, allow_nan=False),
              source, status, error_message, timestamp, timestamp))
 
     def add_document_event(self, *, event_id: str, document_id: str, event_type: str,
@@ -179,5 +181,5 @@ class PostgresDocumentWriter:
             '(id,basket_id,document_id,event_type,event_timestamp,data,source,status,created_at,updated_at) '
             'SELECT %s,basket_id,id,%s,NOW(),%s::json,%s,%s,NOW(),NOW() '
             f'FROM "{self.schema}".document WHERE id=%s',
-            (event_id, event_type, json.dumps(data), source, status, document_id))
+            (event_id, event_type, json.dumps(data, allow_nan=False), source, status, document_id))
         return self.cursor.rowcount
